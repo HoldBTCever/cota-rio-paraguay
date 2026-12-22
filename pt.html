@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cota do rio Paraguai</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%230b63d6'/%3E%3Cpath d='M11 4h10v24H11z' fill='%23fff'/%3E%3Cpath d='M11 8h6M11 14h6M11 20h6' stroke='%23c8201a' stroke-width='3'/%3E%3C/svg%3E">
+<link rel="alternate" hreflang="es" href="./">
+<link rel="alternate" hreflang="pt-BR" href="pt.html">
+<meta property="og:title" content="Cota do rio Paraguai">
+<meta property="og:description" content="Simulador não oficial: mova a altura do rio em Assunção e veja até onde a água chegaria.">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="pt_BR">
+<meta name="description" content="Simulador não oficial da cheia do rio Paraguai em Assunção. Escolha a altura na régua do porto ou a cota e veja, sobre a carta topográfica de 1978 ou uma foto de satélite, até onde a água chegaria.">
+<link rel="stylesheet" href="lib/leaflet.css">
+<style>
+@font-face{font-family:Overpass;font-weight:400;font-display:swap;src:url(lib/overpass-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:Overpass;font-weight:600;font-display:swap;src:url(lib/overpass-latin-600-normal.woff2) format("woff2")}
+@font-face{font-family:Overpass;font-weight:800;font-display:swap;src:url(lib/overpass-latin-800-normal.woff2) format("woff2")}
+@font-face{font-family:Overpass;font-weight:900;font-display:swap;src:url(lib/overpass-latin-900-normal.woff2) format("woff2")}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#14100e);--ink:light-dark(#17110e,#f6efe9);--soft:light-dark(#5e514a,#b9aaa0);--line:light-dark(#d9cfc8,#3d322c);--mud:#5b2a1c;--water:light-dark(#0b63d6,#5aa8ff);--red:light-dark(#c8201a,#ff6a5e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:16px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Overpass,"Highway Gothic",Arial,sans-serif;overflow-x:clip}
+h1,h2,h3,p{margin:0}h2{font-weight:900;font-size:clamp(28px,4vw,42px);line-height:1.05;letter-spacing:-.01em}
+a{color:inherit;text-underline-offset:3px}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--water);outline-offset:2px}
+.band{padding:clamp(32px,5vw,64px) max(16px,calc((100vw - 1240px)/2))}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.sim{display:grid;grid-template-columns:minmax(0,1fr) 400px;height:max(640px,100vh);height:max(640px,100dvh)}
+#map{background:#1c2a1c;height:100%;z-index:0;font:inherit}
+.mapa{position:relative}
+.key{position:absolute;left:10px;bottom:10px;z-index:2;display:flex;flex-wrap:wrap;gap:4px 14px;background:#14100ee0;color:#fff;padding:7px 12px;font-size:13px;max-width:calc(100% - 20px)}
+.key i{display:inline-block;width:14px;height:14px;margin-right:6px;vertical-align:-2px}
+.base{position:absolute;left:10px;top:10px;z-index:2;display:flex;box-shadow:0 1px 6px #0007}
+.base button{min-height:44px;border:0;padding:4px 16px;background:#fff;color:#17110e;font-weight:800;font-size:15px;cursor:pointer}
+.base button[aria-pressed=true]{background:#17110e;color:#fff}
+.sat .alt,.carta .name{display:none}.carta .leaflet-image-layer{filter:none}
+.alt{background:#a8622d;color:#fff;font-weight:900;font-size:14px;line-height:1;padding:4px 6px 3px;border:2px solid #fff;transform:translate(-50%,-50%);width:max-content}
+#load{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:3;background:#14100e;color:#fff;padding:12px 18px;text-align:center}
+.panel{padding:20px 22px;overflow-y:auto;display:flex;flex-direction:column;gap:14px}
+.lang{display:flex;gap:4px;margin:-6px 0 -8px -10px}.lang a{padding:10px;min-height:44px;font-size:15px;font-weight:600;color:var(--soft)}.lang a[aria-current]{color:var(--ink);font-weight:900;text-decoration:none}
+h1{font-weight:900;font-size:24px;line-height:1.05}
+.nums{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.nums label{font-size:14px;font-weight:600;color:var(--soft)}
+.nums div{display:flex;align-items:baseline;border-bottom:3px solid var(--ink)}
+.nums input{color:var(--ink);width:100%;border:0;background:none;font-weight:900;font-size:44px;line-height:1;padding:4px 0 2px;font-variant-numeric:tabular-nums}
+.nums span{font-weight:800;font-size:18px}
+.rule{position:relative;padding-top:26px}
+.rule svg{display:block;width:100%;height:40px;background:#fff;border:1px solid #17110e}
+.rule input{position:absolute;inset:0;width:100%;height:100%;margin:0;appearance:none;-webkit-appearance:none;background:none;cursor:ew-resize;touch-action:pan-y}
+.rule input::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:68px;background:var(--red);border:2px solid #fff;border-radius:3px;box-shadow:0 1px 5px #0008}
+.rule input::-moz-range-thumb{width:12px;height:64px;background:var(--red);border:2px solid #fff;border-radius:3px}
+.btns{display:flex;flex-wrap:wrap;gap:6px}
+.btns button{min-height:44px;padding:4px 11px;border:1.5px solid var(--line);background:none;border-radius:4px;font-size:14px;line-height:1.15;cursor:pointer;text-align:left;flex:1 1 auto}
+.btns button b{display:block;font-size:16px}
+.btns button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.btns .go{background:var(--water);border-color:var(--water);color:light-dark(#fff,#0b1420);font-weight:800;text-align:center}
+#say{font-size:18px;line-height:1.35;font-weight:600}
+.warn{font-size:14px;color:var(--soft);border-top:1px solid var(--line);padding-top:12px}
+.warn b{color:var(--ink)}
+.leaflet-container{font:inherit}
+.leaflet-popup-content-wrapper,.leaflet-popup-tip{background:var(--bg);color:var(--ink);border-radius:4px}
+.leaflet-popup-content{font-size:14px;line-height:1.4;margin:14px 16px}.leaflet-popup-content b{font-size:16px}
+.leaflet-container a.leaflet-popup-close-button{color:var(--ink)}
+.leaflet-container .leaflet-popup-content a{color:var(--water)}
+.pin{width:18px;height:18px;border-radius:50%;background:#fff;border:4px solid #17110e;box-shadow:0 0 0 1.5px #fff}
+.pin.wet{background:#ffe14d;border-color:#c8201a}
+.name{color:#fff;font-weight:800;font-size:14px;white-space:nowrap;text-shadow:0 0 3px #000,0 0 6px #000,0 1px 2px #000;transform:translate(-50%,-50%);width:max-content;text-align:center;line-height:1.1}
+@media(max-width:900px){.sim{grid-template-columns:1fr;grid-template-rows:46vh auto;grid-template-rows:46svh auto;height:auto}.panel{overflow:visible;padding:16px}.nums input{font-size:38px}}
+</style>
+<main>
+<section class="sim" aria-label="Simulador">
+  <div class="mapa">
+    <div id="map" role="application" aria-label="Mapa de Assunção com a área alagada"></div>
+    <div id="load" role="status">Carregando o mapa…</div>
+    <div class="base" role="group" aria-label="Fundo do mapa"><button id="bcarta" aria-pressed="true">Carta topográfica</button><button id="bsat" aria-pressed="false">Satélite</button></div>
+    <div class="key"><span><i style="background:#1677ff"></i>Alagado</span><span><i style="background:#8fd0ff"></i>Pode alagar (margem de 1 quadra)</span><span><i style="background:repeating-linear-gradient(135deg,#1677ff 0 3px,#0000 3px 6px)"></i>Sem validação</span><span id="kc"><i style="border:solid #a8622d;border-width:0 0 3px;height:8px"></i>Curvas de nível: 60 = régua 5,96 · 70 = régua 15,96</span></div>
+  </div>
+  <div class="panel">
+    <nav class="lang" aria-label="Idioma"><a href="./" lang="es" hreflang="es">Español</a><a href="pt.html" lang="pt-BR" hreflang="pt-BR" aria-current=page>Português</a></nav>
+    <h1>Se o rio Paraguai chegar a…</h1>
+    <div class="nums">
+      <label for="regua">Régua do porto<div><input id="regua" inputmode="decimal" autocomplete="off" value="8,68"><span>m</span></div></label>
+      <label for="cota">Cota (nível do mar)<div><input id="cota" inputmode="decimal" autocomplete="off" value="62,72"><span>m</span></div></label>
+    </div>
+    <div class="rule"><svg id="ticks" aria-hidden="true"></svg><input id="slide" type="range" min="1.5" max="12" step="0.01" value="8.68" aria-label="Altura do rio na régua do porto, em metros"></div>
+    <p id="say" aria-live="polite">O rio está em 8,68 m, dado de 22 de dezembro.</p>
+    <div class="btns" id="pre"></div>
+    <div class="btns"><button id="menos" aria-label="Descer 10 centímetros">− 10 cm</button><button id="mais" aria-label="Subir 10 centímetros">+ 10 cm</button><button class="go" id="play">Ver a água subir até a previsão</button></div>
+    <p class="warn"><b>Simulação aproximada, não oficial.</b> Não serve para saber se uma casa específica alaga. Para decisões de segurança, siga a <a href="https://emergencia.asuncion.gov.py/">Emergência de Assunção</a>. Toque no mapa para ver a partir de que altura a água chega a cada ponto.</p>
+  </div>
+</section>
+
+<style>
+.efeitos{background:var(--mud);color:#fff}
+.efeitos>p{max-width:62ch;margin:12px 0 26px}
+#lista{list-style:none;margin:0;padding:0;border-top:1px solid #ffffff55}
+#lista li{display:grid;grid-template-columns:130px minmax(0,1fr) 210px;gap:4px 24px;padding:13px 0;border-bottom:1px solid #ffffff33;align-items:baseline}
+#lista .n{font-weight:900;font-size:24px;line-height:1.1;font-variant-numeric:tabular-nums}
+#lista .n small{display:block;font-size:14px;font-weight:600}
+#lista .st{font-weight:800;font-size:15px;text-align:right}
+#lista li.on{background:#0b63d6;box-shadow:0 0 0 100vmax #0b63d6;clip-path:inset(0 -100vmax)}
+#lista p small{font-size:14px}
+@media(max-width:700px){#lista li{grid-template-columns:104px minmax(0,1fr)}#lista .st{grid-column:2;text-align:left}}
+</style>
+<section class="band efeitos">
+  <h2 id="tit">O que é atingido</h2>
+  <p>Em azul, o que já foi atingido na altura escolhida. “Aconteceu” é fato publicado com o rio naquela altura. “Previsto” é estimativa de autoridade. “Projeto” é a altura em que a obra foi feita, não uma garantia. “Carta” é a altura do terreno medida no mapa topográfico de 1978.</p>
+  <ul id="lista"></ul>
+</section>
+
+<style>
+.exp{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(24px,5vw,72px);align-items:center}
+.exp p{margin-top:14px;max-width:60ch}
+.exp svg{width:100%;height:auto;display:block}
+.exp svg text{font-family:Overpass,Arial,sans-serif;fill:var(--ink)}
+@media(max-width:800px){.exp{grid-template-columns:1fr}}
+</style>
+<section class="band exp">
+  <div>
+    <h2>“Cota 9” e “cota 63” são o mesmo rio</h2>
+    <p>Quando alguém diz “o rio está em 9”, fala da <b>régua do Porto de Assunção</b>. Ela mede a altura da água acima de um ponto fixo, o zero da régua. Não é a profundidade do rio.</p>
+    <p>A <b>cota</b>, no sentido técnico, é a altura acima do nível do mar. O zero da régua fica na cota 54,04. Por isso basta somar: <b>9 m na régua = cota 63,04</b>, e <b>10 m = cota 64,04</b>.</p>
+    <p>No dia a dia as duas medidas se misturam. Número perto de 9 ou 10 é régua. Número perto de 63 ou 64 é cota.</p>
+    <p>Em 2024 a Universidade Nacional mediu o zero em 54,107. A diferença é de 7 cm, e explica por que alguns escrevem 64,10 para os mesmos 10 m. <a href="https://cemit.una.py/verificaron-valor-de-la-cota-cero-del-rio-paraguay/">CEMIT-UNA</a></p>
+  </div>
+  <svg viewBox="0 0 520 400" role="img" aria-label="A régua do porto começa na cota 54,04. Nove metros na régua equivalem à cota 63,04.">
+    <path d="M0 90H190L240 340H520V400H0Z" fill="#5b2a1c"/>
+    <rect id="agua2" x="207" y="118" width="313" height="222" fill="#1677ff" opacity=".85"/>
+    <path d="M190 90L240 340H520V400H0V90Z" fill="#5b2a1c"/>
+    <g id="staff"></g>
+    <text x="16" y="72" font-size="17" font-weight="800">Margem</text>
+    <g id="lv"></g>
+    <text x="256" y="368" font-size="17" font-weight="800" style="fill:#fff">zero da régua = cota 54,04</text>
+  </svg>
+</section>
+
+<style>
+.prev{background:light-dark(#ffe14d,#4a3d00)}
+.prev>p{max-width:64ch;margin:12px 0 24px}
+#portos{display:grid;gap:10px}
+#portos div{display:grid;grid-template-columns:128px minmax(0,1fr) 178px;gap:14px;align-items:center}
+#portos b{font-weight:800}
+#portos i{display:block;height:22px;position:relative;background:light-dark(#17110e1a,#ffffff1f)}
+#portos i u{position:absolute;inset:0 auto 0 0;background:var(--ink)}
+#portos i s{position:absolute;top:0;bottom:0;background:var(--red)}
+#portos span{font-variant-numeric:tabular-nums;font-weight:600}
+@media(max-width:640px){#portos div{grid-template-columns:1fr auto;gap:2px 12px}#portos i{grid-column:1/-1;grid-row:2}}
+</style>
+<section class="band prev">
+  <h2>A previsão para 28 de dezembro em nove portos</h2>
+  <p>Em preto, a altura em 21 de dezembro. Em vermelho, quanto ainda subiria, segundo o boletim da Direção de Meteorologia e Hidrologia (DMH) do mesmo dia. Cada porto tem sua própria régua, com zero diferente: não compare uma cidade com outra. O mapa acima só vale para Assunção.</p>
+  <div id="portos"></div>
+  <p style="margin:24px 0 0">As previsões para Assunção variam. A DMH projeta 9,95 m. O hidrólogo Andrés Wehrle fala em 9,50 m, com 30 a 50 cm de margem. O boletim avisa que chuvas extremas não entram na conta. <a href="https://www.lanacion.com.py/pais/2026/12/21/rio-paraguay-cinco-siglos-de-inundaciones-y-un-record-historico-en-riesgo/">La Nación, 21/12</a></p>
+</section>
+
+<style>
+.conf h2{margin-bottom:20px}
+.conf .cols{columns:2;column-gap:clamp(24px,5vw,64px)}
+.conf .cols>div{break-inside:avoid;margin-bottom:22px}
+.conf h3{font-size:19px;line-height:1.2;margin-bottom:4px}
+.conf p{max-width:62ch}
+.conf .f{font-size:14px;color:var(--soft);border-top:1px solid var(--line);padding-top:16px;margin-top:10px;max-width:none}
+@media(max-width:800px){.conf .cols{columns:1}}
+</style>
+<section class="band conf">
+  <h2>Até onde dá para confiar</h2>
+  <div class="cols">
+    <div><h3>De onde vem o mapa</h3><p>Do projeto aberto <a href="https://crecidasparaguay.app">Crecida de Asunción</a> (<a href="https://github.com/marcioadr88/crecidas-paraguay">código e dados</a>). O autor cruzou o relevo com 38 imagens de satélite de cheias passadas. Conferido em 38 lugares conhecidos, acertou 37 com tolerância de uma quadra.</p></div>
+    <div><h3>O que a carta topográfica acrescenta</h3><p>A carta militar de 1978 tem curvas a cada 10 m: 60, 70, 80. Entre 9 e 10 m na régua a água está entre 63 e 64, onde não há curva. Por isso ela não calcula a cheia sozinha: serve de fundo e de conferência. Lemos 18 alturas nela. Os quatro pontos da curva 70 ficam secos no modelo até 12 m, como deviam. Nos outros 14, metade difere menos de 1,3 m do modelo; no pior caso, quase 4 m. Parte da diferença pode vir de aterros e obras feitos depois de 1978.</p></div>
+    <div><h3>Acima de 9,01 m ninguém mediu</h3><p>É o recorde de 1983. Daí para cima o mapa é só cálculo, e supõe que a Costanera resista até o topo.</p></div>
+    <div><h3>Nueva Asunción e Chaco</h3><p>A área listrada não foi validada, e o relevo usado não tem os aterros recentes. Condomínios aterrados aparecem alagados mesmo que o terreno hoje esteja mais alto. Para eles, veja as alturas de projeto na lista, e peça o levantamento topográfico do lote e dos acessos.</p></div>
+    <div><h3>Só o rio entra na conta</h3><p>Chuva forte, arroios, esgoto que volta e infiltração não estão no modelo. Uma rua pode alagar antes do que o mapa mostra.</p></div>
+    <div><h3>O nível não se atualiza sozinho</h3><p>O nível inicial é o de 22/12/2026: 8,68 m. Confira o atual na <a href="https://www.meteorologia.gov.py/nivel-rio/indexconvencional.php">DMH</a>.</p></div>
+    <div><h3>Privacidade</h3><p>Esta página não pede dados pessoais nem usa cookies. Ela fica no GitHub Pages, que pode registrar o endereço IP das visitas por segurança.</p></div>
+  </div>
+  <p class="f">Simulação e lugares: Crecida de Asunción, licença <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.pt-br">CC BY-NC-SA 4.0</a>, adaptados aqui com textos em português, área listrada, novas alturas e sem manchas isoladas a mais de 500 m da área alagável. Esta página segue a mesma licença, sem fins comerciais. Relevo: FABDEM V1-2 (Hawker e outros, 2022, Universidade de Bristol), produzido com Copernicus WorldDEM-30 © DLR e.V. 2010-2014 e © Airbus Defence and Space GmbH 2014-2018, fornecido no âmbito do COPERNICUS pela União Europeia e ESA; todos os direitos reservados. As organizações responsáveis pelo programa Copernicus não assumem responsabilidade pelo uso do WorldDEM-30. Carta: “Asunción”, 1:25.000, série H941, edição 2, Defense Mapping Agency (EUA), 1978, digitalizada pela Perry-Castañeda Library, Universidade do Texas; recortada e reprojetada aqui. Foto de fundo: contém dados modificados do Copernicus Sentinel-2, 2026. Mapa interativo: Leaflet. Letra: Overpass.</p>
+</section>
+</main>
+
+<script src="lib/leaflet.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i), ZERO=54.04, HOJE=8.68, MIN=1.5, MAX=12;
+const f=(n,d=2)=>n.toFixed(d).replace('.',','), dist=n=>Math.abs(n)<1?Math.round(Math.abs(n)*100)+' cm':f(Math.abs(n))+' m';
+const U={carta:'https://maps.lib.utexas.edu/maps/americas/asuncion-paraguay-25k-1978.pdf',abc14:'https://www.abc.com.py/nacionales/2026/12/15/video-el-agua-cubre-la-avenida-stella-marys-y-llega-a-las-oficinas-de-gobierno/',emer:'https://emergencia.asuncion.gov.py/',uh83:'https://www.ultimahora.com/continua-subida-del-rio-paraguay-trae-nuevo-fantasmas-1983-n2823054',abc83:'https://www.abc.com.py/nacionales/2026/10/22/video-asi-fue-la-historica-crecida-de-1983/',abc21:'https://www.abc.com.py/nacionales/2026/12/21/rio-paraguay-amenaza-con-llegar-a-995-metros-y-obligaria-a-reubicar-a-15000-personas-en-asuncion/',abc17:'https://www.abc.com.py/nacionales/2026/12/17/soledad-nunez-si-el-rio-paraguay-llega-a-los-9-metros-alcanzara-a-barrios-catastrados-de-asuncion/'};
+// altura na régua, tipo, texto, fonte, link, [lon, lat, nome] quando há ponto no mapa
+const E=[
+[4.5,'Alerta','Alerta amarelo da Municipalidade.','Emergência de Assunção',U.emer],
+[4.75,'Aconteceu','Ruas de Cerro Guy, ao pé do Cerro Lambaré, com água (dez/2026).','Última Hora','https://www.ultimahora.com/cerro-guy-familias-denuncian-abandono-en-medio-de-rapida-crecida-del-rio-paraguay',[-57.6378,-25.3399,'Cerro Guy']],
+[5.5,'Alerta','Alerta vermelho da Municipalidade.','Emergência de Assunção',U.emer],
+[5.96,'Carta','Cota 60: ponto mais alto marcado no Banco San Miguel e curva que contorna as partes altas do Bañado Sur.','Carta 1:25.000, 1978',U.carta],
+[6.63,'Aconteceu','A praia da Costanera some debaixo d’água (dez/2026).','SNT','https://www.snt.com.py/noticia/la-crecida-del-rio-paraguay-borra-la-playa-de-la-costanera/',[-57.631,-25.2761,'Praia da Costanera']],
+[6.63,'Aconteceu','Parte baixa do Clube Deportivo de Puerto Sajonia e ruas ao lado (dez/2026).','Última Hora','https://www.ultimahora.com/video-rio-paraguay-llega-a-6-63-metros-e-inunda-viviendas-de-sajonia',[-57.6694,-25.2955,'Clube Sajonia']],
+[6.95,'Aconteceu','Escola Caacupemí, no Bañado Norte, com água até quase o segundo andar (abr/2019).','El País','https://elpais.com/internacional/2019/04/15/america/1555353336_925522.html',[-57.6128,-25.2564,'Escola Caacupemí']],
+[7.1,'Aconteceu','Avenida Stella Maris fechada em frente às Oficinas de Governo, no Porto (dez/2026).','ABC Color',U.abc14,[-57.6456,-25.2761,'Av. Stella Maris']],
+[7.1,'Aconteceu','Estádio do Club Oriental, na Chacarita, tomado pela água (dez/2026).','Monumental','https://www.monumental.com.py/noticias/futbol-a-lo-grande/clubes-de-la-chacarita-en-emergencia-por-la-severa-crecida-del-rio-paraguay',[-57.6275,-25.2791,'Club Oriental']],
+[7.53,'Aconteceu','Água em 34 Proyectadas com Antequera, bairro Santa Ana (jun/2019).','Última Hora',U.uh83,[-57.6488,-25.3148,'34 Proyectadas e Antequera']],
+[8,'Alerta','Nível de desastre em Assunção. Começam a sair famílias das partes mais altas dos bañados.','ABC Color',U.abc21],
+[8.26,'Aconteceu','Acessos à Costanera Norte alagados: avenida General Santos, rua Montevideo e perto da ponte Héroes del Chaco (20/12/2026).','ABC Color','https://www.abc.com.py/nacionales/2026/12/20/rio-paraguay-alcanza-la-costanera-norte-y-analizan-reevacuar-a-familias/'],
+[8.68,'Aconteceu','Funcionários chegam de canoa aos escritórios do Porto (22/12/2026).','ABC Color','https://www.abc.com.py/clima/2026/12/22/rio-paraguay-llego-a-los-868-metros-en-puerto-de-asuncion/'],
+[8.96,'Carta','Cota 63: estrada antiga de Chaco’i (ruta 12) e terreno natural ao norte dela, em Nueva Asunción. O que não foi aterrado desde então fica debaixo d’água.','Carta 1:25.000, 1978',U.carta],
+[9,'Previsto','Porto debaixo d’água. A cheia sai dos bañados e alcança Tacumbú e parte de Sajonia.','Municipalidade, via ABC Color',U.abc17],
+[9,'Previsto','As 160 famílias abrigadas em Cerro Guy precisam sair.','Municipalidade, via ABC Color',U.abc21],
+[9.01,'Aconteceu','Recorde de 1983: água na fachada do Palácio de López que dá para o rio.','ABC Color',U.abc83,[-57.6373,-25.2773,'Palácio de López']],
+[9.01,'Aconteceu','Recorde de 1983: água em Presidente Franco com Colón, no Centro.','Última Hora',U.uh83,[-57.6408,-25.2776,'Pdte. Franco e Colón']],
+[9.01,'Aconteceu','Recorde de 1983: água em 32 Proyectadas com Antequera, em Santa Ana.','Última Hora',U.uh83,[-57.6481,-25.3137,'32 Proyectadas e Antequera']],
+[9.01,'Aconteceu','Recorde de 1983: água em Varadero, na rua Bartolomé Coronel.','Última Hora',U.uh83,[-57.6546,-25.2772,'Varadero']],
+[9.5,'Previsto','Entre 9 e 9,5 m, retirada de todos na faixa da Costanera Norte.','Municipalidade, via ABC Color',U.abc21],
+[9.95,'Previsto','Pelo menos 3.000 famílias, cerca de 15.000 pessoas, a realocar em Assunção.','Municipalidade, via ABC Color',U.abc21],
+[9.96,'Projeto','Cota 64: topo da 2ª etapa da Costanera Norte e altura mínima dos aterros da Franja Costera.','Plano Mestre da Franja Costera','https://asuparticipa.cds.com.py/documents/PLAN_MAESTRO_FRANJA_COSTERA_2017.pdf'],
+[10.11,'Projeto','Cota 64,15: topo da 1ª etapa da Costanera Norte.','Zabrodiec e outros, 2020','https://repositorio.conacyt.gov.py/bitstream/handle/20.500.14066/3807/PINV15-957art.pdf?isAllowed=y&sequence=1'],
+[10.46,'Projeto','Cota 64,50: mínimo previsto no estudo ambiental do acesso à ponte Héroes del Chaco, em Nueva Asunción. Vale para esse acesso, não para as ruas em volta.','RIMA da ponte','https://informacionpublica.paraguay.gov.py/public/8363660-RIMAchacoipdf-RIMAchacoi.pdf'],
+[10.46,'Projeto','Cota 64,50: aterro do condomínio La Ribera, segundo o empreendedor.','ABC Color','https://www.abc.com.py/negocios/2025/11/25/el-despegue-de-la-nueva-asuncion/'],
+[10.46,'Projeto','Cota 64,50: aterro do condomínio Rialto, segundo a divulgação do projeto.','InfoNegocios','https://infonegocios.com.py/infomicasa/vamos-al-oeste-barrio-cerrado-rialto-el-nuevo-proyecto-que-impulsa-el-auge-de-nueva-asuncion']
+];
+const PRE=[[1.92,'Rio baixo'],[5.5,'Alerta vermelho'],[HOJE,'22 de dezembro'],[9.01,'Recorde 1983'],[9.5,'Previsão Wehrle'],[9.95,'Previsão DMH'],[9.96,'Cota 64']];
+let nv=HOJE, idx=null, oeste, W=1400, H=1548, ctx, out, px, timer=0, pend=false;
+
+$('pre').innerHTML=PRE.map(([n,t])=>`<button data-n="${n}"><b>${f(n)} m</b>${t}</button>`).join('');
+$('lista').innerHTML=E.map(([n,k,t,s,u])=>`<li data-n="${n}"><div class="n">${f(n)} m<small>cota ${f(n+ZERO)}</small></div><p>${t} <small><a href="${u}">${s}</a></small></p><div class="st"></div></li>`).join('');
+const P=[['Bahía Negra',4.44,4.53],['Fuerte Olimpo',6.76,6.95],['Vallemí',7.84,7.78],['Concepción',9.3,9.79],['Puerto Rosario',8.9,10.08],['Assunção',8.5,9.95],['Villeta',8.36,9.92],['Alberdi',9.1,10.53],['Pilar',8.47,9.62]];
+$('portos').innerHTML=P.map(([c,a,b])=>`<div><b>${c}</b><i><u style="width:${Math.min(a,b)/11*100}%"></u><s style="left:${a/11*100}%;width:${Math.max(0,b-a)/11*100}%"></s></i><span>${f(a)} → ${f(b)} m</span></div>`).join('');
+
+// régua do porto (corte)
+const Y=r=>340-r*24.7;
+$('staff').innerHTML=`<rect x="300" y="${Y(11)}" width="46" height="${11*24.7}" fill="#fff" stroke="#17110e"/>`+Array.from({length:11},(_,i)=>`<rect x="300" y="${Y(i+.5)}" width="18" height="12.3" fill="${i%2?'#c8201a':'#17110e'}"/><text x="341" y="${Y(i)-3}" font-size="14" font-weight="800" text-anchor="end" style="fill:#17110e">${i}</text>`).join('');
+
+function ticks(){const s=$('ticks'),w=s.clientWidth,x=r=>7+(r-MIN)/(MAX-MIN)*(w-14);if(!w)return;s.setAttribute('viewBox',`0 0 ${w} 40`);
+ let h=`<rect x="${x(4.5)}" width="${x(5.5)-x(4.5)}" height="40" fill="#ffe14d"/><rect x="${x(5.5)}" width="${w}" height="40" fill="#ffc9c2"/>`;
+ for(let i=15;i<=120;i+=5){const r=i/10,b=i%10===0;h+=`<path d="M${x(r)} 40V${b?22:31}" stroke="#17110e" stroke-width="${b?2.5:1.5}"/>`;if(b)h+=`<text x="${x(r)}" y="17" text-anchor="${i===120?'end':'middle'}" font-size="14" font-weight="800" fill="#17110e">${r}</text>`}
+ s.innerHTML=h}
+const tro=new ResizeObserver(ticks);tro.observe($('ticks'));
+
+// mapa
+const B=[[-25.399943,-57.72],[-25.18,-57.5]], map=L.map('map',{zoomSnap:.25,maxZoom:16,maxBounds:[[-25.43,-57.76],[-25.15,-57.46]],maxBoundsViscosity:1,attributionControl:false,zoomControl:false});
+L.control.zoom({position:'topright',zoomInTitle:'Aproximar',zoomOutTitle:'Afastar'}).addTo(map);
+map.setView([-25.283,-57.635],innerWidth<900?12:12.75);map.setMinZoom(11);
+const foto=L.imageOverlay('foto-rio-baixo.webp',[[-25.399999,-57.72],[-25.18,-57.5]],{alt:'Foto de satélite de Assunção em 13/11/2026, com o rio em 1,92 m'}).addTo(map);
+const CB=[[-25.352,-57.69],[-25.2165,-57.555]];
+const carta=L.imageOverlay('carta-1978.webp',CB,{alt:'Carta topográfica de Assunção, 1:25.000, 1978, com curvas de nível a cada 10 metros'});
+const cv=document.createElement('canvas');cv.width=W;cv.height=H;ctx=cv.getContext('2d');
+L.svgOverlay(cv,B).addTo(map);
+let base='carta';
+function fundo(b){base=b;const c=b==='carta';if(c)carta.addTo(map).bringToBack(),foto.bringToBack();else carta.remove();const e=$('map').parentNode;e.classList.toggle('carta',c);e.classList.toggle('sat',!c);$('bcarta').setAttribute('aria-pressed',c);$('bsat').setAttribute('aria-pressed',!c);$('kc').hidden=!c;if(idx)pinta()}
+$('bcarta').onclick=()=>fundo('carta');$('bsat').onclick=()=>fundo('sat');
+for(const [la,lo,c,t] of [[-25.2243,-57.6304,63,'Terreno natural ao norte de Chaco’i'],[-25.2447,-57.6643,63,'Estrada antiga de Chaco’i (ruta 12)'],[-25.2715,-57.6628,59,'Margem do Riacho Paloma'],[-25.2581,-57.6135,60,'Marco Miguel, Banco San Miguel'],[-25.2779,-57.6355,69,'Marco geodésico na encosta acima do Porto']])
+ L.marker([la,lo],{title:`${t}: cota ${c}`,icon:L.divIcon({className:'',iconSize:[0,0],html:`<div class="alt">${c}</div>`})}).addTo(map).bindPopup(`<b>Cota ${c} na carta de 1978</b><br>${t}.<br>A água chega com ${f(c-ZERO)} m na régua, se o terreno não mudou.`);
+for(const [la,lo,t] of [[-25.238,-57.647,'Nueva Asunción'],[-25.2885,-57.63,'Centro'],[-25.294,-57.652,'Sajonia'],[-25.3195,-57.642,'Bañado Sur'],[-25.2585,-57.603,'Bañado Norte'],[-25.268,-57.628,'Banco San Miguel'],[-25.342,-57.605,'Lambaré'],[-25.29,-57.70,'Clorinda (AR)']])
+ L.marker([la,lo],{interactive:false,keyboard:false,icon:L.divIcon({className:'',iconSize:[0,0],html:`<div class="name">${t}</div>`})}).addTo(map);
+const pins=E.filter(e=>e[5]).map(e=>{const [n,k,t,s,u,[lo,la,nome]]=e,m=L.marker([la,lo],{title:nome,alt:nome,icon:L.divIcon({className:'pin',iconSize:[18,18]})}).addTo(map);
+ m.bindPopup(`<b>${nome}</b><br>${t}<br>Régua: ${f(n)} m · cota ${f(n+ZERO)}<br><a href="${u}">${s}</a>`);return [n,m]});
+
+// linha do rio: a oeste dela o modelo não foi validado
+const RIO=[[560,-2],[520,50],[490,110],[430,170],[400,215],[330,245],[255,275],[190,325],[155,365],[145,440],[160,500],[185,560],[222,620],[232,690],[290,725],[395,776]];
+function lado(y){for(let i=1;i<RIO.length;i++)if(y<=RIO[i][1]){const [a,b]=RIO[i-1],[c,d]=RIO[i];return a+(c-a)*(y-b)/(d-b)}return 395}
+
+function pinta(){pend=false;if(!idx)return;const q=(nv-MIN)/.05,wet=v=>v===255?0:Math.min(1,Math.max(0,(q-v)/3+.5)),T=new Uint32Array(65536);
+ for(let t=0;t<256;t++){const a=wet(t)*(base==='carta'?.5:.74),rio=t<=9;for(let m=0;m<=t;m++){const b=wet(m)*(base==='carta'?.38:.5)*(1-wet(t)),o=a+b;if(!o)continue;const A=rio?[12,62,140]:[22,119,255],c=i=>Math.round((A[i]*a+[143,208,255][i]*b)/o);T[t<<8|m]=(Math.round(o*255)<<24|c(2)<<16|c(1)<<8|c(0))>>>0}}
+ let i=0;for(let y=0;y<H;y++){const l=oeste[y];for(let x=0;x<W;x++,i++){px[i]=x<l&&(idx[i]>>8)>9&&(x+y)%12>5?0:T[idx[i]]}}
+ ctx.putImageData(out,0,0)}
+fundo('carta');
+
+function frase(){const d=nv-HOJE,r=nv-9.01;let s=Math.abs(d)<.005?'Altura medida em 22 de dezembro. ':`${dist(d)} ${d>0?'acima':'abaixo'} de 22 de dezembro. `;
+ if(nv<4.5)s+='Sem alerta: o rio ocupa o leito e as várzeas mais baixas.';else if(nv<5.5)s+='Alerta amarelo: a água começa a entrar nas partes baixas dos bañados.';else if(nv<7)s+='Alerta vermelho: Bañado Sur, Bañado Norte e Chacarita com áreas alagadas.';else if(nv<8)s+='A água chega ao Porto e à avenida Stella Maris.';else if(nv<9)s+='Nível de desastre: bañados tomados e acessos à Costanera Norte alagados.';else if(nv<9.96)s+='No nível do recorde de 1983 ou acima: o Porto alaga e a água pode alcançar Tacumbú e parte de Sajonia.';else if(nv<10.46)s+='A água alcança a cota 64, o topo projetado da Costanera Norte.';else s+='Acima até da cota 64,50 dos aterros mais altos desta lista.';
+ if(r>.005)s+=` São ${dist(r)} acima do recorde.`;return s}
+
+function mostra(de){const c=nv+ZERO;if(de!=='regua')$('regua').value=f(nv);if(de!=='cota')$('cota').value=f(c);$('slide').value=nv;$('slide').setAttribute('aria-valuetext',`${f(nv)} metros, cota ${f(c)}`);
+ $('say').textContent=frase();for(const b of $('pre').children)b.setAttribute('aria-pressed',Math.abs(b.dataset.n-nv)<.004);
+ let k=0;for(const l of $('lista').children){const n=+l.dataset.n,on=nv>=n-.004;k+=on;l.className=on?'on':'';l.querySelector('.st').textContent=(E[[...$('lista').children].indexOf(l)][1])+(on?'':` · faltam ${dist(n-nv)}`)}
+ $('tit').textContent=`O que é atingido com ${f(nv)} m`;
+ for(const [n,m] of pins)m.getElement()?.classList.toggle('wet',nv>=n-.004);
+ $('agua2').setAttribute('y',Y(Math.min(nv,11)));$('agua2').setAttribute('height',340-Y(Math.min(nv,11)));
+ const y=Y(Math.min(nv,11));$('lv').innerHTML=`<path d="M346 ${y}H366" stroke="var(--red)" stroke-width="4"/><text x="372" y="${y-10}" font-size="19" font-weight="900">régua ${f(nv)}</text><text x="372" y="${y+22}" font-size="19" font-weight="900" style="fill:#fff">cota ${f(c)}</text>`;
+ if(!pend){pend=true;requestAnimationFrame(pinta)}}
+function vai(n,de){nv=Math.round(Math.min(MAX,Math.max(MIN,n))*100)/100;mostra(de)}
+function para(){clearInterval(timer);timer=0;$('play').textContent='Ver a água subir até a previsão'}
+
+$('slide').addEventListener('input',e=>{para();vai(+e.target.value)});
+for(const [id,z] of [['regua',0],['cota',ZERO]]){const el=$(id),lo=MIN+z,hi=MAX+z,ler=()=>parseFloat(el.value.replace(',','.'));
+ el.addEventListener('focus',()=>el.select());
+ el.addEventListener('input',()=>{para();const v=ler();if(v>=lo-.001&&v<=hi+.001)vai(v-z,id)});
+ el.addEventListener('change',()=>{const v=ler();if(isFinite(v))vai(v-z);else mostra()});
+ el.addEventListener('keydown',e=>{if(e.key==='Enter')el.blur()})}
+$('pre').addEventListener('click',e=>{const b=e.target.closest('button');if(b){para();vai(+b.dataset.n)}});
+$('menos').onclick=()=>{para();vai(nv-.1)};$('mais').onclick=()=>{para();vai(nv+.1)};
+$('play').onclick=()=>{if(timer)return para();if(matchMedia('(prefers-reduced-motion:reduce)').matches)return vai(9.95);if(nv>=9.95)vai(HOJE);$('play').textContent='Pausar';timer=setInterval(()=>{vai(Math.min(9.95,nv+.03));if(nv>=9.95)para()},110)};
+
+map.on('click',e=>{if(!idx)return;const m=a=>Math.log(Math.tan(Math.PI/4+a*Math.PI/360)),{lat,lng}=e.latlng,x=Math.floor((lng+57.72)/.22*W),y=Math.floor((m(-25.18)-m(lat))/(m(-25.18)-m(-25.399943))*H);
+ if(x<0||y<0||x>=W||y>=H)return;const v=idx[y*W+x],a=v>>8,b=v&255,A=MIN+a*.05,Bx=MIN+b*.05;let t;
+ if(a<=9)t='<b>Leito do rio ou água permanente</b>';else if(b===255)t='<b>Fora do alcance do simulador</b><br>Nem com 12 m na régua a água do rio chega a esta quadra, no modelo.';
+ else t=`<b>A água chega a esta quadra com ${f(Math.max(MIN,Bx),1)} m</b><br>`+(a===255?'O ponto exato não é alcançado no modelo.':`O ponto exato, com cerca de ${f(A,1)} m (cota ${f(A+ZERO,1)}).`)+(Bx>MAX?' Fica acima do limite deste simulador.':'');
+ if(x<oeste[y]&&a>9)t+='<br>Área sem validação: aterros recentes não aparecem.';
+ L.popup().setLatLng(e.latlng).setContent(t+'<br>Estimativa por quadra, não por casa.').openOn(map)});
+
+const q0=parseFloat(new URLSearchParams(location.search).get('r'));if(q0>=MIN&&q0<=MAX)nv=Math.round(q0*100)/100;mostra();
+for(const a of document.querySelectorAll('.lang a'))a.addEventListener('click',()=>{a.search=nv===HOJE?'':'?r='+nv.toFixed(2)});
+(async()=>{try{const r=await fetch('simulacao.webp');if(!r.ok)throw 0;const rd=r.body.getReader(),ps=[];let n=0;for(;;){const {done,value}=await rd.read();if(done)break;ps.push(value);n+=value.length;$('load').textContent=`Carregando a simulação: ${Math.min(100,Math.round(n/535000*100))}%`}
+ const bm=await createImageBitmap(new Blob(ps,{type:'image/webp'}),{colorSpaceConversion:'none',premultiplyAlpha:'none'}),c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(bm,0,0);const d=g.getImageData(0,0,W,H).data;
+ const id=new Uint16Array(W*H);for(let i=0;i<id.length;i++)id[i]=d[4*i]<<8|d[4*i+1];out=ctx.createImageData(W,H);px=new Uint32Array(out.data.buffer);oeste=Float32Array.from({length:H},(_,y)=>lado(y/2)*2);idx=id;$('load').remove();pinta()
+}catch(e){$('load').textContent='Não foi possível carregar a simulação. Recarregue a página.'}})();
+}
+</script>
+</body>
+</html>
